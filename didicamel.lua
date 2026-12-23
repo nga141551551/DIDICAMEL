@@ -204,7 +204,7 @@ local path = library.directory .. "/images/resizify.png"
 function library:resizify(frame)
   local grip = Instance.new("ImageButton")
   grip.AnchorPoint = vec2(1, 1)
-  grip.Position = dim2(1, -4, 1, -4)
+  grip.Position = UDim2.new(1, -6, 1, -6)
   grip.Size = dim2(0, 10, 0, 10)
   grip.BackgroundTransparency = 1
   grip.BorderSizePixel = 0
