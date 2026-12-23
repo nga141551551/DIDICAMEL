@@ -200,6 +200,7 @@ function library:close_current_element()
   end
 end
 
+local path = library.directory .. "/images/resizify.png"
 function library:resizify(frame)
   local grip = Instance.new("ImageButton")
   grip.AnchorPoint = vec2(1, 1)
@@ -207,7 +208,7 @@ function library:resizify(frame)
   grip.Size = dim2(0, 10, 0, 10)
   grip.BackgroundTransparency = 1
   grip.BorderSizePixel = 0
-  grip.Image = getcustomasset(library.directory .. "/images/resizify.png")
+  grip.Image = getcustomasset and isfile(path) and getcustomasset(path) or ""
   grip.ImageTransparency = 0
   grip.ZIndex = 50
   grip.Parent = frame
