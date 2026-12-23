@@ -207,7 +207,7 @@ function library:resizify(frame)
   grip.Size = dim2(0, 8, 0, 8)
   grip.BackgroundTransparency = 1
   grip.BorderSizePixel = 0
-  grip.Image = "rbxassetid://83085264027777"
+  grip.Image = "rbxthumb://type=Asset&id=83085264027777&w=150&h=150"
   grip.ImageTransparency = 0.4
   grip.ZIndex = 50
   grip.Parent = frame
@@ -248,8 +248,8 @@ function library:resizify(frame)
     if resizing and input.UserInputType == Enum.UserInputType.MouseMovement then
       local v = vp()
       target = vec2(
-        clamp(start_size.X + (input.Position.X - start.X), min_x, v.X),
-        clamp(start_size.Y + (input.Position.Y - start.Y), min_y, v.Y)
+        clamp(start_size.X + (input.Position.X - start.X), min_x, math.max(min_x, math.min(v.X, 980))),
+        clamp(start_size.Y + (input.Position.Y - start.Y), min_y, math.max(min_y, math.min(v.Y, 958)))
       )
     end
   end)
@@ -674,7 +674,23 @@ function library:window(properties)
     place()
     root:GetPropertyChangedSignal("Position"):Connect(place)
     root:GetPropertyChangedSignal("Size"):Connect(place)
+
+    local dragging = false
+    root:FindFirstChildOfClass("ImageButton").InputBegan:Connect(function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        tween(size_label, {TextTransparency = 0}, 0.15)
+      end
+    end)
+    library:connection(uis.InputEnded, function(input)
+      if dragging and input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+        tween(size_label, {TextTransparency = 1}, 0.25)
+      end
+    end)
   end
+
+  outer.Transparency = 1
 
   local tok = 0
   function cfg.set_open(bool)
@@ -684,9 +700,10 @@ function library:window(properties)
     if bool then
       root.Visible = true
     end
-    if size_label then
-      tween(size_label, {TextTransparency = bool and 0 or 1}, 0.3)
+    if size_label and not bool then
+      tween(size_label, {TextTransparency = 1}, 0.15)
     end
+    tween(outer, {Transparency = bool and 0 or 1}, 0.3)
     local tw = tween(root, {GroupTransparency = bool and 0 or 1}, 0.3)
     if not bool then
       tw.Completed:Connect(function()
