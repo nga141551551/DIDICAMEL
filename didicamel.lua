@@ -38,6 +38,10 @@ local function vp()
   return ws.CurrentCamera.ViewportSize
 end
 
+local function inset()
+  return gui_service:GetGuiInset().Y
+end
+
 local function tween(obj, props, t, style, dir)
   local tw = tween_service:Create(obj, TweenInfo.new(t or 0.2, style or quint, dir or out), props)
   tw:Play()
@@ -197,38 +201,85 @@ function library:close_current_element()
 end
 
 function library:resizify(frame)
-  local grip = Instance.new("TextButton")
-  grip.Position = dim2(1, -10, 1, -10)
-  grip.Size = dim2(0, 10, 0, 10)
-  grip.BorderSizePixel = 0
+  local grip = Instance.new("ImageButton")
+  grip.AnchorPoint = vec2(1, 1)
+  grip.Position = dim2(1, -4, 1, -4)
+  grip.Size = dim2(0, 8, 0, 8)
   grip.BackgroundTransparency = 1
-  grip.Text = ""
+  grip.BorderSizePixel = 0
+  grip.Image = "rbxassetid://83085264027777"
+  grip.ImageTransparency = 0.4
+  grip.ZIndex = 50
   grip.Parent = frame
 
-  local resizing, start_size, start = false, nil, nil
-  local og_size = frame.Size
+  local resizing, start, start_size, target = false, nil, nil, nil
+  local min_x, min_y = frame.Size.X.Offset, frame.Size.Y.Offset
 
   grip.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
       resizing = true
       start = input.Position
-      start_size = frame.Size
+      start_size = vec2(frame.Size.X.Offset, frame.Size.Y.Offset)
+      target = start_size
+      tween(grip, {ImageTransparency = 0}, 0.15)
     end
   end)
 
   grip.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
       resizing = false
+      tween(grip, {ImageTransparency = 0.4}, 0.2)
+    end
+  end)
+
+  grip.MouseEnter:Connect(function()
+    if not resizing then
+      tween(grip, {ImageTransparency = 0.15}, 0.15)
+    end
+  end)
+
+  grip.MouseLeave:Connect(function()
+    if not resizing then
+      tween(grip, {ImageTransparency = 0.4}, 0.2)
     end
   end)
 
   library:connection(uis.InputChanged, function(input)
     if resizing and input.UserInputType == Enum.UserInputType.MouseMovement then
       local v = vp()
-      frame.Size = dim2(
-        start_size.X.Scale, clamp(start_size.X.Offset + (input.Position.X - start.X), og_size.X.Offset, v.X),
-        start_size.Y.Scale, clamp(start_size.Y.Offset + (input.Position.Y - start.Y), og_size.Y.Offset, v.Y)
+      target = vec2(
+        clamp(start_size.X + (input.Position.X - start.X), min_x, v.X),
+        clamp(start_size.Y + (input.Position.Y - start.Y), min_y, v.Y)
       )
+    end
+  end)
+
+  local function step(c, t, a)
+    local d = t - c
+    if d == 0 then
+      return c
+    end
+    local sp = d * a
+    if math.abs(sp) < 1 then
+      sp = d > 0 and 1 or -1
+    end
+    local n = c + (sp > 0 and math.ceil(sp) or math.floor(sp))
+    if (d > 0 and n > t) or (d < 0 and n < t) then
+      n = t
+    end
+    return n
+  end
+
+  library:connection(run.RenderStepped, function(dt)
+    if not target then
+      return
+    end
+    local a = 1 - math.exp(-dt * 16)
+    local nx = step(frame.Size.X.Offset, target.X, a)
+    local ny = step(frame.Size.Y.Offset, target.Y, a)
+    frame.Size = dim2(frame.Size.X.Scale, nx, frame.Size.Y.Scale, ny)
+    if not resizing and nx == target.X and ny == target.Y then
+      target = nil
     end
   end)
 end
@@ -384,7 +435,7 @@ local function popup(frame, anchor, w_extra)
     local my = tok
     if bool then
       local x = anchor.AbsolutePosition.X
-      local y = anchor.AbsolutePosition.Y + anchor.AbsoluteSize.Y + 4 + library.popup_y
+      local y = anchor.AbsolutePosition.Y + anchor.AbsoluteSize.Y + inset() + 4 + library.popup_y
       x = math.min(x, vp().X - (w_extra or 0) - 4)
       frame.Position = dim_offset(x, y - 6)
       frame.Visible = true
@@ -492,7 +543,6 @@ function library:window(properties)
     BorderSizePixel = 0,
     AutomaticSize = XY,
   })
-  library:resizify(keybindlist)
   library:draggify(keybindlist)
 
   local kstroke = library:create("UIStroke", {Parent = keybindlist, LineJoinMode = Enum.LineJoinMode.Miter})
@@ -602,6 +652,30 @@ function library:window(properties)
   pad(i1, 0, 2, 0, 2)
   pad(keybindlist, 0, 2, 0, 2)
 
+  local size_label
+  if properties.show_size ~= false then
+    size_label = library:create("TextLabel", {
+      FontFace = library.font,
+      Parent = library.gui,
+      TextColor3 = white,
+      Text = "",
+      AnchorPoint = vec2(0.5, 0),
+      AutomaticSize = Enum.AutomaticSize.XY,
+      BackgroundTransparency = 1,
+      BorderSizePixel = 0,
+      TextSize = 12,
+      TextTransparency = 1,
+    })
+    local function place()
+      local p, sz = root.Position, root.Size
+      size_label.Position = dim_offset(p.X.Offset + sz.X.Offset / 2, p.Y.Offset + sz.Y.Offset + 8)
+      size_label.Text = sz.X.Offset .. " x " .. sz.Y.Offset
+    end
+    place()
+    root:GetPropertyChangedSignal("Position"):Connect(place)
+    root:GetPropertyChangedSignal("Size"):Connect(place)
+  end
+
   local tok = 0
   function cfg.set_open(bool)
     tok += 1
@@ -609,6 +683,9 @@ function library:window(properties)
     cfg.open = bool
     if bool then
       root.Visible = true
+    end
+    if size_label then
+      tween(size_label, {TextTransparency = bool and 0 or 1}, 0.3)
     end
     local tw = tween(root, {GroupTransparency = bool and 0 or 1}, 0.3)
     if not bool then
@@ -620,6 +697,23 @@ function library:window(properties)
     end
   end
   cfg.set_open(true)
+
+  cfg.menu_key = properties.key or properties.menu_key or Enum.KeyCode.Insert
+  library.window_cfg = cfg
+
+  library:connection(uis.InputBegan, function(input, game_event)
+    if game_event then
+      return
+    end
+    local ref = cfg.menu_key_ref
+    if ref and tick() - (ref.last_bind or 0) < 0.25 then
+      return
+    end
+    local k = ref and ref.key or cfg.menu_key
+    if input.KeyCode == k or input.UserInputType == k then
+      cfg.set_open(not cfg.open)
+    end
+  end)
 
   return setmetatable(cfg, library)
 end
@@ -892,26 +986,27 @@ function library:tab(properties)
 
   function cfg.show(instant)
     show_token += 1
+    window.page_z = (window.page_z or 1) + 1
+    page.ZIndex = window.page_z
     page.Visible = true
+    page.Position = dim2(0, 1, 0, 1)
     if instant then
       page.GroupTransparency = 0
-      page.Position = dim2(0, 1, 0, 1)
       fill.Size = dim2(1, 0, 1, 0)
       button.TextColor3 = white
     else
       page.GroupTransparency = 1
-      page.Position = dim2(0, 1, 0, 11)
-      tween(page, {GroupTransparency = 0, Position = dim2(0, 1, 0, 1)}, 0.35)
-      tween(fill, {Size = dim2(1, 0, 1, 0)}, 0.35)
+      tween(page, {GroupTransparency = 0}, 0.3, Enum.EasingStyle.Sine)
+      tween(fill, {Size = dim2(1, 0, 1, 0)}, 0.3, Enum.EasingStyle.Quad)
       tween(button, {TextColor3 = white}, 0.25)
     end
   end
 
   function cfg.hide()
     local my = show_token
-    tween(fill, {Size = dim2(0, 0, 1, 0)}, 0.3)
+    tween(fill, {Size = dim2(0, 0, 1, 0)}, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
     tween(button, {TextColor3 = gray}, 0.25)
-    tween(page, {GroupTransparency = 1, Position = dim2(0, 1, 0, -7)}, 0.2).Completed:Connect(function()
+    task.delay(0.35, function()
       if my == show_token and window.selected_tab ~= cfg then
         page.Visible = false
       end
@@ -1215,7 +1310,7 @@ function library:toggle(options)
       fill.Size = size
       toggle_text.TextColor3 = col
     else
-      tween(fill, {Size = size}, bool and 0.3 or 0.2, bool and back or quint)
+      tween(fill, {Size = size}, bool and 0.3 or 0.18, bool and back or Enum.EasingStyle.Quad, bool and out or Enum.EasingDirection.In)
       tween(toggle_text, {TextColor3 = col}, 0.2)
     end
 
@@ -1557,7 +1652,7 @@ function library:dropdown(options)
 
     local w = dropdown_holder.AbsoluteSize.X
     local x = dropdown_holder.AbsolutePosition.X
-    local y = dropdown_holder.AbsolutePosition.Y + dropdown_holder.AbsoluteSize.Y + 2 + library.popup_y
+    local y = dropdown_holder.AbsolutePosition.Y + dropdown_holder.AbsoluteSize.Y + inset() + 2 + library.popup_y
 
     if bool then
       items.Size = dim_offset(w, 0)
@@ -2206,7 +2301,7 @@ function library:keybind(options)
   end
 
   local keybind_list_text, shown
-  if cfg.name and library.keybind_list then
+  if cfg.name and not options.no_list and library.keybind_list then
     keybind_list_text = library:create("TextLabel", {
       FontFace = library.font,
       TextColor3 = white,
@@ -2309,6 +2404,7 @@ function library:keybind(options)
         return
       end
       cfg.set(input_key(input))
+      cfg.last_bind = tick()
       cfg.binding:Disconnect()
       cfg.binding = nil
     end)
@@ -2354,6 +2450,20 @@ function library:keybind(options)
   cfg.set({mode = cfg.mode, active = cfg.active, key = cfg.key})
 
   return setmetatable(cfg, library)
+end
+
+function library:menu_keybind(options)
+  options = options or {}
+  local w = library.window_cfg
+  local kb = self:keybind({
+    name = options.name or "menu key",
+    flag = options.flag or "menu_key",
+    mode = "Toggle",
+    key = w.menu_key,
+    no_list = true,
+  })
+  w.menu_key_ref = kb
+  return kb
 end
 
 function library:button(options)
