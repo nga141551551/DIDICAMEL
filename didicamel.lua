@@ -207,7 +207,7 @@ function library:resizify(frame)
   grip.Size = dim2(0, 10, 0, 10)
   grip.BackgroundTransparency = 1
   grip.BorderSizePixel = 0
-  grip.Image = getcustomasset("diggasense/images/resizify.png")
+  grip.Image = getcustomasset(library.directory .. "/images/resizify.png")
   grip.ImageTransparency = 0
   grip.ZIndex = 50
   grip.Parent = frame
