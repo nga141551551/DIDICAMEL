@@ -49,8 +49,8 @@ local function tween(obj, props, t, style, dir)
 end
 
 getgenv().library = {
-  directory = "vaderhaxx",
-  folders = {"/fonts", "/configs"},
+  directory = "diggasense",
+  folders = {"/fonts", "/configs", "/images"},
   flags = {},
   config_flags = {},
   connections = {},
@@ -204,11 +204,11 @@ function library:resizify(frame)
   local grip = Instance.new("ImageButton")
   grip.AnchorPoint = vec2(1, 1)
   grip.Position = dim2(1, -4, 1, -4)
-  grip.Size = dim2(0, 8, 0, 8)
+  grip.Size = dim2(0, 10, 0, 10)
   grip.BackgroundTransparency = 1
   grip.BorderSizePixel = 0
-  grip.Image = "rbxthumb://type=Asset&id=83085264027777&w=150&h=150"
-  grip.ImageTransparency = 0.4
+  grip.Image = getcustomassetid("diggasense/images/resizify.png")
+  grip.ImageTransparency = 0
   grip.ZIndex = 50
   grip.Parent = frame
 
